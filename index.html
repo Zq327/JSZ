@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>FE 金手指助手</title>
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="FE金手指">
+  <meta name="theme-color" content="#F2F2F7">
+  <link id="pwa-icon" rel="icon" type="image/svg+xml" href="">
+  <link id="apple-icon" rel="apple-touch-icon" href="">
+  <link id="pwa-manifest" rel="manifest" href="">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Icons", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .blur-nav {
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .sheet-up {
+      transform: translateY(0);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .sheet-down {
+      transform: translateY(100%);
+      transition: transform 0.25s ease-in;
+    }
+    /* 隐藏横向滚动条保持整洁 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-[#F2F2F7] text-[#1C1C1E] min-h-screen flex flex-col pb-20 select-none">
+
+  <!-- 导航与头部模块 -->
+  <header class="sticky top-0 z-30 blur-nav bg-[#F2F2F7]/80 border-b border-[#000000]/10 px-4 pt-3 pb-2">
+    <div class="flex items-center justify-between gap-2">
+      <!-- 左侧版本控制区 -->
+      <div class="flex items-center space-x-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1">
+        <select id="vSel" onchange="chgV(this.value)" class="text-base font-bold bg-transparent text-[#007AFF] focus:outline-none cursor-pointer max-w-[110px] sm:max-w-[140px] truncate py-1 shrink-0">
+          <option value="" disabled selected>暂无游戏版本</option>
+        </select>
+        <button onclick="openVModal()" class="text-xs bg-[#007AFF]/10 text-[#007AFF] font-medium px-2 py-1 rounded-full active:opacity-60 shrink-0 whitespace-nowrap">+ 版本</button>
+        <button onclick="renameCurrentVersion()" id="renVBtn" class="text-xs bg-[#8E8E93]/10 text-[#8E8E93] font-medium px-2 py-1 rounded-full active:opacity-60 shrink-0 hidden whitespace-nowrap">改名</button>
+        <button onclick="cloneCurrentVersion()" id="cloneVBtn" class="text-xs bg-[#34C759]/10 text-[#34C759] font-medium px-2 py-1 rounded-full active:opacity-60 shrink-0 hidden whitespace-nowrap">复制</button>
+        <button onclick="delCurrentVersion()" id="delVBtn" class="text-xs bg-[#FF3B30]/10 text-[#FF3B30] font-medium px-2 py-1 rounded-full active:opacity-60 shrink-0 hidden whitespace-nowrap">删除</button>
+      </div>
+      <!-- 右侧操作区：支持批量选择切换 -->
+      <div class="flex items-center space-x-2 shrink-0">
+        <button onclick="toggleSelectMode()" id="selModeBtn" class="text-sm text-[#007AFF] font-medium active:opacity-50 px-1">选择</button>
+        <button onclick="openDataModal()" class="text-sm text-[#007AFF] font-medium active:opacity-50 px-1">数据</button>
+        <button onclick="openIModal()" class="w-8 h-8 rounded-full bg-[#007AFF] text-white flex items-center justify-center font-bold text-xl active:scale-95 transition-transform shadow-sm">+</button>
+      </div>
+    </div>
+
+    <!-- 基址格式配置栏 -->
+    <div id="tplBar" class="mt-2 text-xs flex items-center justify-between bg-white/70 px-3 py-1.5 rounded-lg border border-black/5">
+      <div class="truncate flex items-center space-x-1.5">
+        <span class="text-[#8E8E93]">基址格式:</span>
+        <code id="tplVal" class="font-mono text-[#007AFF] font-medium">--</code>
+      </div>
+      <button onclick="editTpl()" class="text-[#007AFF] ml-2 shrink-0 font-medium">配置</button>
+    </div>
+
+    <!-- 搜索与排序模块 -->
+    <div class="mt-2.5 space-y-2">
+      <div class="relative">
+        <input type="text" id="qIn" oninput="mRnd()" placeholder="搜索物品、代码或备注..." class="w-full bg-[#E5E5EA] text-[#1C1C1E] text-sm rounded-lg px-8 py-1.5 focus:outline-none focus:bg-white transition-colors placeholder-[#8E8E93]">
+        <svg class="w-4 h-4 text-[#8E8E93] absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      </div>
+
+      <!-- 排序切换器 -->
+      <div class="flex p-0.5 bg-[#E3E3E8] rounded-lg text-xs font-medium text-[#8E8E93]">
+        <button onclick="setSort('ord')" id="btnSortOrd" class="flex-1 py-1 rounded-md transition-all text-center">序号排序</button>
+        <button onclick="setSort('name')" id="btnSortName" class="flex-1 py-1 rounded-md transition-all text-center">名称排序</button>
+        <button onclick="setSort('hex')" id="btnSortHex" class="flex-1 py-1 rounded-md transition-all text-center">HEX代码排序</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 物品列表模块 -->
+  <main class="flex-1 px-4 mt-3">
+    <div id="iList" class="bg-white rounded-xl shadow-sm divide-y divide-[#E5E5EA] overflow-hidden border border-black/5"></div>
+    <div id="emptyView" class="hidden flex-col items-center justify-center py-16 text-[#8E8E93]">
+      <div class="text-4xl mb-2">📋</div>
+      <p class="text-sm" id="emptyTxt">暂无数据</p>
+    </div>
+  </main>
+
+  <!-- 底部批量操作工具栏（选择模式下激活） -->
+  <div id="batchBar" class="fixed bottom-0 left-0 right-0 z-20 blur-nav bg-[#F2F2F7]/90 border-t border-black/10 px-4 py-3 flex items-center justify-between transition-transform duration-300 translate-y-full">
+    <button onclick="toggleSelectAll()" id="btnSelAll" class="text-sm font-medium text-[#007AFF] active:opacity-60">全选</button>
+    <span id="batchCount" class="text-xs text-[#8E8E93]">已选择 0 项</span>
+    <button onclick="delSelectedItems()" id="btnBatchDel" class="text-sm font-bold text-[#FF3B30] opacity-40 active:opacity-60" disabled>删除</button>
+  </div>
+
+  <!-- 全局提示框 -->
+  <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-[#1C1C1E]/90 text-white text-xs px-4 py-2 rounded-full shadow-lg opacity-0 transition-opacity pointer-events-none duration-200">提示</div>
+
+  <!-- 物品编辑模态框 -->
+  <div id="iModal" onclick="if(event.target===this) closeIModal()" class="fixed inset-0 z-40 bg-black/40 hidden flex items-end">
+    <div id="iSheet" class="w-full bg-[#F2F2F7] rounded-t-2xl p-4 sheet-down max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <button onclick="closeIModal()" class="text-[#007AFF] text-sm">取消</button>
+        <span id="iTitle" class="font-bold text-sm">添加物品</span>
+        <button onclick="saveItem()" class="text-[#007AFF] font-bold text-sm">保存</button>
+      </div>
+      
+      <div class="bg-white rounded-xl overflow-hidden divide-y divide-[#E5E5EA] text-sm mb-3">
+        <div class="flex items-center px-3 py-2.5">
+          <span class="w-20 text-[#8E8E93]">序号</span>
+          <input type="number" id="fOrd" placeholder="如 1" class="flex-1 focus:outline-none">
+        </div>
+        <div class="flex items-center px-3 py-2.5">
+          <span class="w-20 text-[#8E8E93]">物品名称</span>
+          <input type="text" id="fN" placeholder="如 铁剑" class="flex-1 focus:outline-none">
+        </div>
+        <div class="flex items-center px-3 py-2.5">
+          <span class="w-20 text-[#8E8E93]">物品代码</span>
+          <input type="text" id="fC" oninput="upPreview()" placeholder="如 01 (十六进制)" class="flex-1 focus:outline-none uppercase font-mono">
+        </div>
+        <div class="flex items-center px-3 py-2.5">
+          <span class="w-20 text-[#8E8E93]">备注</span>
+          <input type="text" id="fM" placeholder="可手动输入或选择下方快捷标签" class="flex-1 focus:outline-none">
+        </div>
+        <div class="flex items-center px-3 py-2.5">
+          <span class="w-20 text-[#8E8E93]">完整预览</span>
+          <code id="fPreview" class="flex-1 font-mono text-[#007AFF] truncate">--</code>
+        </div>
+      </div>
+
+      <!-- 快捷选择标签面板 -->
+      <div class="bg-white rounded-xl p-3 mb-3 text-xs space-y-2.5 border border-black/5">
+        <div class="text-[#8E8E93] font-medium flex items-center justify-between">
+          <span>快捷点选填入备注</span>
+          <button onclick="clearRemarkInput()" class="text-[#FF3B30] active:opacity-60">清空备注</button>
+        </div>
+        
+        <!-- 基础类型 -->
+        <div>
+          <div class="text-[11px] text-[#8E8E93] mb-1">类型类别</div>
+          <div class="flex flex-wrap gap-1.5" id="tagsType"></div>
+        </div>
+        
+        <!-- 熟练度等级 -->
+        <div>
+          <div class="text-[11px] text-[#8E8E93] mb-1">熟练度 / 等级</div>
+          <div class="flex flex-wrap gap-1.5" id="tagsRank"></div>
+        </div>
+
+        <!-- 射程选项（带“射程”前缀及范围智能拼装） -->
+        <div>
+          <div class="text-[11px] text-[#8E8E93] mb-1">射程 (选两个数字自动组装为范围)</div>
+          <div class="flex flex-wrap gap-1.5" id="tagsRange"></div>
+        </div>
+      </div>
+
+      <button id="delBtn" onclick="delCurItem()" class="w-full py-2.5 text-center text-[#FF3B30] bg-white rounded-xl text-sm font-medium hidden">删除此物品</button>
+      <input type="hidden" id="editId">
+    </div>
+  </div>
+
+  <!-- 新建版本模态框 -->
+  <div id="vModal" onclick="if(event.target===this) closeVModal()" class="fixed inset-0 z-40 bg-black/40 hidden flex items-end">
+    <div id="vSheet" class="w-full bg-[#F2F2F7] rounded-t-2xl p-4 sheet-down">
+      <div class="flex justify-between items-center mb-3">
+        <button onclick="closeVModal()" class="text-[#007AFF] text-sm">取消</button>
+        <span class="font-bold text-sm">创建新版本</span>
+        <button onclick="saveVersion()" class="text-[#007AFF] font-bold text-sm">完成</button>
+      </div>
+      <div class="bg-white rounded-xl overflow-hidden divide-y divide-[#E5E5EA] text-sm mb-3">
+        <div class="flex items-center px-3 py-2.5">
+          <span class="w-20 text-[#8E8E93]">版本名</span>
+          <input type="text" id="vName" placeholder="如 苍炎的勇者" class="flex-1 focus:outline-none">
+        </div>
+        <div class="flex items-center px-3 py-2.5">
+          <span class="w-20 text-[#8E8E93]">基址格式</span>
+          <input type="text" id="vTpl" placeholder="如 0202BE6B FF" class="flex-1 focus:outline-none font-mono">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 数据备份/数据导入模态框 -->
+  <div id="dModal" onclick="if(event.target===this) closeDataModal()" class="fixed inset-0 z-40 bg-black/40 hidden flex items-end">
+    <div id="dSheet" class="w-full bg-[#F2F2F7] rounded-t-2xl p-4 sheet-down">
+      <div class="flex justify-between items-center mb-3">
+        <button onclick="closeDataModal()" class="text-[#007AFF] text-sm">完成</button>
+        <span class="font-bold text-sm">数据备份与合并</span>
+        <span class="w-8"></span>
+      </div>
+      <div class="space-y-2">
+        <!-- 源数据文件绑定与双向同步区域 -->
+        <div class="bg-white rounded-xl p-3 space-y-2.5 border border-black/5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-[#8E8E93] font-medium">已绑定的源数据文件</span>
+            <span id="linkedFileName" class="font-mono text-[#1C1C1E] truncate max-w-[160px]">未绑定</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="bindSourceFile()" class="py-2 bg-[#007AFF]/10 text-[#007AFF] rounded-lg text-xs font-medium active:opacity-60">
+              指定文件
+            </button>
+            <button onclick="reloadFromSourceFile()" id="btnReloadSource" class="py-2 bg-[#34C759]/10 text-[#34C759] rounded-lg text-xs font-medium active:opacity-60 opacity-40" disabled>
+              重新读取
+            </button>
+            <button onclick="writeToSourceFile(true)" id="btnWriteSource" class="py-2 bg-[#FF9500]/10 text-[#FF9500] rounded-lg text-xs font-medium active:opacity-60 opacity-40" disabled>
+              写入源文件
+            </button>
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-[#E5E5EA]/60">
+            <span class="text-[11px] text-[#8E8E93]">修改后自动同步到源文件</span>
+            <input type="checkbox" id="autoSyncToggle" onchange="toggleAutoSync(this.checked)" class="w-4 h-4 accent-[#007AFF]">
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-[#E5E5EA]/60">
+            <span class="text-[11px] text-[#8E8E93]">读取模式：</span>
+            <select id="sourceSyncMode" class="text-[11px] bg-transparent text-[#007AFF] font-medium focus:outline-none">
+              <option value="overwrite">覆盖当前数据</option>
+              <option value="merge">合并到当前数据</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="pwaInstallBtn" onclick="triggerPWAInstall()" class="hidden w-full py-3 bg-[#007AFF] text-white rounded-xl text-sm font-medium shadow-sm">安装到手机桌面 (App 模式)</button>
+        <button onclick="exportData()" class="w-full py-3 bg-white text-[#007AFF] rounded-xl text-sm font-medium">导出完整数据 (JSON)</button>
+        <label class="w-full py-3 bg-white text-[#34C759] rounded-xl text-sm font-medium flex items-center justify-center cursor-pointer">
+          <span>合并恢复数据备份 (保留原数据)</span>
+          <input type="file" id="fileIn" accept=".json" onchange="importData(event, 'merge')" class="hidden">
+        </label>
+        <label class="w-full py-3 bg-white text-[#FF3B30] rounded-xl text-sm font-medium flex items-center justify-center cursor-pointer">
+          <span>完全覆盖还原 (抹除当前数据)</span>
+          <input type="file" id="fileInOver" accept=".json" onchange="importData(event, 'overwrite')" class="hidden">
+        </label>
+        <button onclick="clearAllData()" class="w-full py-3 bg-white text-[#8E8E93] rounded-xl text-sm font-medium">清空所有数据</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const K = 'FE_CHEAT_DATA_V4';
+    let d = { vList: [], curV: '', tpls: {}, items: {}, sort: 'ord' };
+
+    // 预设快速标签定义
+    const TYPE_TAGS = ['剑', '枪', '斧', '弓', '理', '光', '暗', '杖', '道具', '技能'];
+    const RANK_TAGS = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', '星'];
+    const RANGE_NUMS = Array.from({ length: 15 }, (_, i) => String(i + 1));
+
+    // 状态管理：射程点选暂存 & 批量选择集
+    let firstRangeVal = null;
+    let isSelectMode = false;
+    let selectedItemIds = new Set();
+    let currentRenderedIds = [];
+
+    // 源数据文件句柄状态
+    const DB_NAME = 'FE_CHEAT_HANDLE_DB';
+    const STORE_NAME = 'handles';
+    const HANDLE_KEY = 'source_json_handle';
+    let sourceFileHandle = null;
+    let autoSyncEnabled = localStorage.getItem('FE_AUTO_SYNC') === '1';
+    let writeTimer = null;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function toggleAutoSync(checked) {
+      autoSyncEnabled = checked;
+      localStorage.setItem('FE_AUTO_SYNC', checked ? '1' : '0');
+      showToast(checked ? '已开启自动同步到源文件' : '已关闭自动同步');
+    }
+
+    function init() {
+      const local = localStorage.getItem(K);
+      if (local) {
+        try { d = JSON.parse(local); } catch (e) { console.error(e); }
+      }
+      if (!d.tpls) d.tpls = {};
+      if (!d.items) d.items = {};
+      if (!d.vList) d.vList = [];
+      if (!d.sort || d.sort === 'use') d.sort = 'ord';
+
+      const autoToggle = document.getElementById('autoSyncToggle');
+      if (autoToggle) autoToggle.checked = autoSyncEnabled;
+
+      renderPresetTags();
+      syncSortUI();
+      rVList();
+      mRnd();
+
+      // 尝试从 IndexedDB 恢复上次绑定的源数据文件
+      if ('indexedDB' in window) {
+        getHandleFromDB().then(handle => {
+          if (handle) {
+            sourceFileHandle = handle;
+            updateSourceFileUI();
+          }
+        }).catch(console.error);
+      }
+    }
+
+    function save() {
+      localStorage.setItem(K, JSON.stringify(d));
+      // 开启自动同步且已绑定源文件时，延迟 300ms 写回，避免频繁IO
+      if (autoSyncEnabled && sourceFileHandle) {
+        clearTimeout(writeTimer);
+        writeTimer = setTimeout(() => {
+          writeToSourceFile(false);
+        }, 300);
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.classList.remove('opacity-0');
+      clearTimeout(t.timer);
+      t.timer = setTimeout(() => t.classList.add('opacity-0'), 1500);
+    }
+
+    // 批量模式切换
+    function toggleSelectMode() {
+      isSelectMode = !isSelectMode;
+      selectedItemIds.clear();
+
+      const selBtn = document.getElementById('selModeBtn');
+      const batchBar = document.getElementById('batchBar');
+
+      if (isSelectMode) {
+        selBtn.innerText = '完成';
+        batchBar.classList.remove('translate-y-full');
+      } else {
+        selBtn.innerText = '选择';
+        batchBar.classList.add('translate-y-full');
+      }
+
+      updateBatchUI();
+      mRnd();
+    }
+
+    // 单项选中 / 取消选中
+    function toggleItemSelect(id) {
+      if (selectedItemIds.has(id)) {
+        selectedItemIds.delete(id);
+      } else {
+        selectedItemIds.add(id);
+      }
+      updateBatchUI();
+      mRnd();
+    }
+
+    // 全选 / 全不选
+    function toggleSelectAll() {
+      const allSelected = currentRenderedIds.length > 0 && currentRenderedIds.every(id => selectedItemIds.has(id));
+      if (allSelected) {
+        currentRenderedIds.forEach(id => selectedItemIds.delete(id));
+      } else {
+        currentRenderedIds.forEach(id => selectedItemIds.add(id));
+      }
+      updateBatchUI();
+      mRnd();
+    }
+
+    // 更新底部操作栏状态
+    function updateBatchUI() {
+      const countEl = document.getElementById('batchCount');
+      const delBtn = document.getElementById('btnBatchDel');
+      const selAllBtn = document.getElementById('btnSelAll');
+      const count = selectedItemIds.size;
+
+      countEl.innerText = `已选择 ${count} 项`;
+
+      if (count > 0) {
+        delBtn.removeAttribute('disabled');
+        delBtn.classList.remove('opacity-40');
+        delBtn.innerText = `删除 (${count})`;
+      } else {
+        delBtn.setAttribute('disabled', 'true');
+        delBtn.classList.add('opacity-40');
+        delBtn.innerText = '删除';
+      }
+
+      const allSelected = currentRenderedIds.length > 0 && currentRenderedIds.every(id => selectedItemIds.has(id));
+      selAllBtn.innerText = allSelected ? '全不选' : '全选';
+    }
+
+    // 执行批量删除
+    function delSelectedItems() {
+      const count = selectedItemIds.size;
+      if (count === 0 || !d.curV || !d.items[d.curV]) return;
+
+      if (confirm(`确定要删除选中的 ${count} 个物品吗？`)) {
+        d.items[d.curV] = d.items[d.curV].filter(item => !selectedItemIds.has(item.id));
+        selectedItemIds.clear();
+        save();
+        updateBatchUI();
+        mRnd();
+        showToast(`已成功删除 ${count} 个物品`);
+      }
+    }
+
+    function renderPresetTags() {
+      const typeEl = document.getElementById('tagsType');
+      const rankEl = document.getElementById('tagsRank');
+      const rangeEl = document.getElementById('tagsRange');
+
+      typeEl.innerHTML = TYPE_TAGS.map(t => `<button onclick="applyTag('${t}')" class="px-2.5 py-1 bg-[#E5E5EA] text-[#1C1C1E] rounded-md active:bg-[#007AFF] active:text-white transition-colors">${t}</button>`).join('');
+      rankEl.innerHTML = RANK_TAGS.map(r => `<button onclick="applyTag('${r}')" class="px-2.5 py-1 bg-[#E5E5EA] text-[#1C1C1E] rounded-md active:bg-[#007AFF] active:text-white transition-colors">${r}</button>`).join('');
+
+      let rangeHTML = RANGE_NUMS.map(n => `<button onclick="applyRangeNum('${n}')" class="px-2.5 py-1 bg-[#E5E5EA] text-[#1C1C1E] rounded-md active:bg-[#007AFF] active:text-white transition-colors font-mono">${n}</button>`).join('');
+      rangeHTML += `<button onclick="applyRangeMagic()" class="px-2.5 py-1 bg-[#F2F2F7] text-[#007AFF] font-medium rounded-md active:bg-[#007AFF] active:text-white transition-colors">魔力/2</button>`;
+      rangeEl.innerHTML = rangeHTML;
+    }
+
+    function applyTag(tagVal) {
+      const input = document.getElementById('fM');
+      input.value = (input.value || '') + tagVal;
+      firstRangeVal = null;
+    }
+
+    function applyRangeNum(num) {
+      const input = document.getElementById('fM');
+      let cur = input.value || '';
+
+      if (firstRangeVal !== null) {
+        let min = Math.min(Number(firstRangeVal), Number(num));
+        let max = Math.max(Number(firstRangeVal), Number(num));
+        let rangeStr = (min === max) ? `${min}` : `${min}-${max}`;
+
+        if (cur.endsWith(firstRangeVal)) {
+          cur = cur.slice(0, -firstRangeVal.length);
+        }
+        input.value = cur + rangeStr;
+        firstRangeVal = null;
+      } else {
+        const prefix = cur.endsWith('射程') ? '' : '射程';
+        firstRangeVal = num;
+        input.value = cur + prefix + num;
+      }
+    }
+
+    function applyRangeMagic() {
+      const input = document.getElementById('fM');
+      let cur = input.value || '';
+      const prefix = cur.endsWith('射程') ? '' : '射程';
+      input.value = cur + prefix + '魔力/2';
+      firstRangeVal = null;
+    }
+
+    function clearRemarkInput() {
+      document.getElementById('fM').value = '';
+      firstRangeVal = null;
+    }
+
+    function rVList() {
+      const sel = document.getElementById('vSel');
+      const renVBtn = document.getElementById('renVBtn');
+      const cloneVBtn = document.getElementById('cloneVBtn');
+      const delVBtn = document.getElementById('delVBtn');
+
+      sel.innerHTML = '';
+      
+      if (!d.vList || d.vList.length === 0) {
+        sel.innerHTML = '<option value="" disabled selected>暂无游戏版本</option>';
+        document.getElementById('tplVal').innerText = '--';
+        if (renVBtn) renVBtn.classList.add('hidden');
+        if (cloneVBtn) cloneVBtn.classList.add('hidden');
+        if (delVBtn) delVBtn.classList.add('hidden');
+        return;
+      }
+
+      if (renVBtn) renVBtn.classList.remove('hidden');
+      if (cloneVBtn) cloneVBtn.classList.remove('hidden');
+      if (delVBtn) delVBtn.classList.remove('hidden');
+
+      d.vList.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.innerText = v;
+        if (v === d.curV) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      document.getElementById('tplVal').innerText = (d.curV && d.tpls[d.curV]) || '未配置';
+    }
+
+    function chgV(val) {
+      d.curV = val;
+      selectedItemIds.clear();
+      save();
+      rVList();
+      mRnd();
+    }
+
+    function renameCurrentVersion() {
+      if (!d.curV) return;
+      const oldName = d.curV;
+      const newName = prompt('修改当前版本名称：', oldName);
+      if (newName && newName.trim() && newName.trim() !== oldName) {
+        const finalName = newName.trim();
+        if (d.vList.includes(finalName)) {
+          showToast('已存在同名版本');
+          return;
+        }
+        const idx = d.vList.indexOf(oldName);
+        if (idx !== -1) d.vList[idx] = finalName;
+        d.tpls[finalName] = d.tpls[oldName] || '';
+        delete d.tpls[oldName];
+        d.items[finalName] = d.items[oldName] || [];
+        delete d.items[oldName];
+        d.curV = finalName;
+        save();
+        rVList();
+        mRnd();
+        showToast('版本名称已修改');
+      }
+    }
+
+    function cloneCurrentVersion() {
+      if (!d.curV) return;
+      let baseName = d.curV + ' (备份)';
+      let newName = baseName;
+      let counter = 1;
+      while (d.vList.includes(newName)) {
+        newName = `${d.curV} (备份${counter++})`;
+      }
+
+      d.vList.push(newName);
+      d.tpls[newName] = d.tpls[d.curV] || '';
+      d.items[newName] = JSON.parse(JSON.stringify(d.items[d.curV] || []));
+      d.curV = newName;
+
+      save();
+      rVList();
+      mRnd();
+      showToast('已备份克隆新版本');
+    }
+
+    function delCurrentVersion() {
+      if (!d.curV) return;
+      if (confirm(`确定要删除游戏版本 "${d.curV}" 及其所有物品代码吗？`)) {
+        const target = d.curV;
+        d.vList = d.vList.filter(v => v !== target);
+        delete d.tpls[target];
+        delete d.items[target];
+        d.curV = d.vList.length > 0 ? d.vList[0] : '';
+        selectedItemIds.clear();
+        save();
+        rVList();
+        mRnd();
+        showToast('版本已删除');
+      }
+    }
+
+    function formatCheat(tpl, code) {
+      if (!tpl) return code || '';
+      const c = (code || '').trim();
+      if (tpl.includes('{ID}')) return tpl.replaceAll('{ID}', c);
+      return (tpl.trim() + c);
+    }
+
+    function setSort(type) {
+      d.sort = type;
+      save();
+      syncSortUI();
+      mRnd();
+    }
+
+    function syncSortUI() {
+      ['ord', 'name', 'hex'].forEach(k => {
+        const el = document.getElementById('btnSort' + k.charAt(0).toUpperCase() + k.slice(1));
+        if (el) {
+          if (d.sort === k) {
+            el.className = 'flex-1 py-1 rounded-md transition-all text-center bg-white text-[#1C1C1E] shadow-sm font-semibold';
+          } else {
+            el.className = 'flex-1 py-1 rounded-md transition-all text-center text-[#8E8E93] hover:text-[#1C1C1E]';
+          }
+        }
+      });
+    }
+
+    function mRnd() {
+      const listEl = document.getElementById('iList');
+      const emptyView = document.getElementById('emptyView');
+      const emptyTxt = document.getElementById('emptyTxt');
+      const q = (document.getElementById('qIn').value || '').trim().toLowerCase();
+
+      listEl.innerHTML = '';
+
+      if (!d.curV || !d.items[d.curV]) {
+        listEl.classList.add('hidden');
+        emptyView.classList.remove('hidden');
+        emptyTxt.innerText = '请先添加或选择一个游戏版本';
+        currentRenderedIds = [];
+        if (isSelectMode) updateBatchUI();
+        return;
+      }
+
+      let arr = [...d.items[d.curV]];
+
+      if (q) {
+        arr = arr.filter(i => 
+          (i.n && i.n.toLowerCase().includes(q)) || 
+          (i.c && i.c.toLowerCase().includes(q)) || 
+          (i.m && i.m.toLowerCase().includes(q)) ||
+          (String(i.ord).includes(q))
+        );
+      }
+
+      // 排序逻辑：HEX 排序遵循纯数字在前、带字母在后
+      arr.sort((a, b) => {
+        if (d.sort === 'ord') return (a.ord || 0) - (b.ord || 0);
+        if (d.sort === 'name') return (a.n || '').localeCompare(b.n || '', 'zh');
+        if (d.sort === 'hex') {
+          const cA = (a.c || '').trim().toUpperCase();
+          const cB = (b.c || '').trim().toUpperCase();
+
+          const hasLetterA = /[A-F]/.test(cA);
+          const hasLetterB = /[A-F]/.test(cB);
+
+          if (!hasLetterA && hasLetterB) return -1;
+          if (hasLetterA && !hasLetterB) return 1;
+
+          const vA = parseInt(cA, 16) || 0;
+          const vB = parseInt(cB, 16) || 0;
+          if (vA !== vB) return vA - vB;
+          return cA.localeCompare(cB);
+        }
+        return 0;
+      });
+
+      currentRenderedIds = arr.map(i => i.id);
+
+      if (arr.length === 0) {
+        listEl.classList.add('hidden');
+        emptyView.classList.remove('hidden');
+        emptyTxt.innerText = q ? '未找到符合条件的物品' : '当前版本暂无记录';
+        if (isSelectMode) updateBatchUI();
+        return;
+      }
+
+      listEl.classList.remove('hidden');
+      emptyView.classList.add('hidden');
+
+      const tpl = d.tpls[d.curV] || '';
+
+      arr.forEach(i => {
+        const fullCheat = formatCheat(tpl, i.c);
+        const isChecked = selectedItemIds.has(i.id);
+        const div = document.createElement('div');
+        div.className = 'p-3 flex items-center justify-between hover:bg-[#F2F2F7]/50 active:bg-[#E5E5EA]/40 transition-colors cursor-pointer';
+
+        if (isSelectMode) {
+          div.onclick = (e) => {
+            e.stopPropagation();
+            toggleItemSelect(i.id);
+          };
+        }
+
+        div.innerHTML = `
+          <div class="flex items-center space-x-3 overflow-hidden">
+            ${isSelectMode ? `
+              <div class="w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-all ${
+                isChecked ? 'bg-[#007AFF] border-[#007AFF]' : 'border-[#8E8E93]/50 bg-white'
+              }">
+                ${isChecked ? '<svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>' : ''}
+              </div>
+            ` : ''}
+            <span class="text-xs font-mono text-[#8E8E93] w-6 shrink-0 text-right">${escapeHtml(i.ord || '-')}</span>
+            <div class="overflow-hidden">
+              <div class="flex items-center space-x-2">
+                <span class="font-medium text-sm text-[#1C1C1E] truncate">${escapeHtml(i.n)}</span>
+                ${i.m ? `<span class="text-[11px] bg-[#E5E5EA] text-[#8E8E93] px-1.5 py-0.5 rounded">${escapeHtml(i.m)}</span>` : ''}
+              </div>
+              <div class="js-copy-full text-xs font-mono text-[#007AFF] mt-0.5 truncate cursor-pointer active:opacity-60">
+                ${escapeHtml(fullCheat)}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center space-x-2 shrink-0">
+            <button title="复制HEX代码" class="js-copy-hex text-xs font-mono bg-[#E5E5EA] text-[#1C1C1E] px-2 py-1 rounded font-semibold active:scale-95 transition-transform">
+              ${escapeHtml(i.c)}
+            </button>
+            ${!isSelectMode ? `
+              <button class="js-edit-item text-[#8E8E93] p-1.5 active:opacity-50">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+              </button>
+            ` : ''}
+          </div>
+        `;
+
+        if (!isSelectMode) {
+          const fullBtn = div.querySelector('.js-copy-full');
+          if (fullBtn) fullBtn.addEventListener('click', (e) => { e.stopPropagation(); copyCode(fullCheat); });
+          const editBtn = div.querySelector('.js-edit-item');
+          if (editBtn) editBtn.addEventListener('click', (e) => { e.stopPropagation(); openIModal(i.id); });
+        }
+        const hexBtn = div.querySelector('.js-copy-hex');
+        if (hexBtn) hexBtn.addEventListener('click', (e) => { e.stopPropagation(); copyCode(i.c); });
+
+        listEl.appendChild(div);
+      });
+
+      if (isSelectMode) updateBatchUI();
+    }
+
+    function copyCode(text) {
+      if (!text) return;
+      const onSuccess = () => showToast('已复制: ' + text);
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(onSuccess).catch(() => fallbackCopy(text, onSuccess));
+      } else {
+        fallbackCopy(text, onSuccess);
+      }
+    }
+
+    function fallbackCopy(text, callback) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, 99999);
+      try {
+        if (document.execCommand('copy')) {
+          if (callback) callback();
+        } else {
+          showToast('复制失败');
+        }
+      } catch (err) {
+        showToast('复制失败');
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    function upPreview() {
+      const c = document.getElementById('fC').value.trim();
+      const tpl = (d.curV && d.tpls[d.curV]) || '';
+      document.getElementById('fPreview').innerText = formatCheat(tpl, c) || '--';
+    }
+
+    function openIModal(id = '') {
+      if (!d.curV) {
+        showToast('请先创建游戏版本');
+        return;
+      }
+      firstRangeVal = null;
+      const m = document.getElementById('iModal');
+      const sheet = document.getElementById('iSheet');
+      const delBtn = document.getElementById('delBtn');
+      document.getElementById('editId').value = id;
+
+      if (id) {
+        document.getElementById('iTitle').innerText = '编辑物品';
+        const it = d.items[d.curV].find(x => x.id === id);
+        if (it) {
+          document.getElementById('fOrd').value = it.ord || '';
+          document.getElementById('fN').value = it.n || '';
+          document.getElementById('fC').value = it.c || '';
+          document.getElementById('fM').value = it.m || '';
+        }
+        delBtn.classList.remove('hidden');
+      } else {
+        document.getElementById('iTitle').innerText = '添加物品';
+        const currentList = d.items[d.curV] || [];
+        const maxOrd = currentList.reduce((max, cur) => Math.max(max, cur.ord || 0), 0);
+        document.getElementById('fOrd').value = maxOrd + 1;
+        document.getElementById('fN').value = '';
+        document.getElementById('fC').value = '';
+        document.getElementById('fM').value = '';
+        delBtn.classList.add('hidden');
+      }
+
+      upPreview();
+      m.classList.remove('hidden');
+      setTimeout(() => {
+        sheet.classList.remove('sheet-down');
+        sheet.classList.add('sheet-up');
+      }, 10);
+    }
+
+    function closeIModal() {
+      firstRangeVal = null;
+      const m = document.getElementById('iModal');
+      const sheet = document.getElementById('iSheet');
+      sheet.classList.remove('sheet-up');
+      sheet.classList.add('sheet-down');
+      setTimeout(() => m.classList.add('hidden'), 200);
+    }
+
+    function saveItem() {
+      const id = document.getElementById('editId').value;
+      const ord = parseInt(document.getElementById('fOrd').value, 10) || 0;
+      const n = document.getElementById('fN').value.trim();
+      const c = document.getElementById('fC').value.trim().toUpperCase();
+      const m = document.getElementById('fM').value.trim();
+
+      if (!n || !c) {
+        showToast('请填写名称与代码');
+        return;
+      }
+
+      if (!d.items[d.curV]) d.items[d.curV] = [];
+
+      if (id) {
+        const it = d.items[d.curV].find(x => x.id === id);
+        if (it) {
+          it.ord = ord;
+          it.n = n;
+          it.c = c;
+          it.m = m;
+        }
+      } else {
+        d.items[d.curV].push({
+          id: 'i_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+          ord,
+          n,
+          c,
+          m
+        });
+      }
+
+      save();
+      closeIModal();
+      mRnd();
+      showToast('已保存');
+    }
+
+    function delCurItem() {
+      const id = document.getElementById('editId').value;
+      if (id && d.curV && d.items[d.curV]) {
+        d.items[d.curV] = d.items[d.curV].filter(x => x.id !== id);
+        save();
+        closeIModal();
+        mRnd();
+        showToast('已删除');
+      }
+    }
+
+    function openVModal() {
+      const m = document.getElementById('vModal');
+      const sheet = document.getElementById('vSheet');
+      document.getElementById('vName').value = '';
+      document.getElementById('vTpl').value = '';
+      m.classList.remove('hidden');
+      setTimeout(() => {
+        sheet.classList.remove('sheet-down');
+        sheet.classList.add('sheet-up');
+      }, 10);
+    }
+
+    function closeVModal() {
+      const m = document.getElementById('vModal');
+      const sheet = document.getElementById('vSheet');
+      sheet.classList.remove('sheet-up');
+      sheet.classList.add('sheet-down');
+      setTimeout(() => m.classList.add('hidden'), 200);
+    }
+
+    function saveVersion() {
+      const name = document.getElementById('vName').value.trim();
+      const tpl = document.getElementById('vTpl').value.trim();
+      if (!name) {
+        showToast('请输入版本名称');
+        return;
+      }
+      if (d.vList.includes(name)) {
+        showToast('该版本已存在');
+        return;
+      }
+      d.vList.push(name);
+      d.tpls[name] = tpl;
+      d.items[name] = [];
+      d.curV = name;
+      save();
+      rVList();
+      closeVModal();
+      mRnd();
+      showToast('版本已创建');
+    }
+
+    function editTpl() {
+      if (!d.curV) return;
+      const cur = d.tpls[d.curV] || '';
+      const val = prompt('配置当前版本的基址格式：', cur);
+      if (val !== null) {
+        d.tpls[d.curV] = val.trim();
+        save();
+        document.getElementById('tplVal').innerText = d.tpls[d.curV] || '未配置';
+        mRnd();
+      }
+    }
+
+    function openDataModal() {
+      const m = document.getElementById('dModal');
+      const sheet = document.getElementById('dSheet');
+      m.classList.remove('hidden');
+      setTimeout(() => {
+        sheet.classList.remove('sheet-down');
+        sheet.classList.add('sheet-up');
+      }, 10);
+    }
+
+    function closeDataModal() {
+      const m = document.getElementById('dModal');
+      const sheet = document.getElementById('dSheet');
+      sheet.classList.remove('sheet-up');
+      sheet.classList.add('sheet-down');
+      setTimeout(() => m.classList.add('hidden'), 200);
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `FE_Cheats_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // 抽离出来的公共导入处理函数（同时供手动导入和源文件同步复用）
+    function applyImportedData(imported, mode = 'merge') {
+      if (mode === 'overwrite') {
+        d = {
+          vList: [],
+          curV: '',
+          tpls: {},
+          items: {},
+          sort: 'ord',
+          ...imported
+        };
+      } else {
+        if (Array.isArray(imported.vList)) {
+          imported.vList.forEach(v => {
+            if (!d.vList.includes(v)) d.vList.push(v);
+          });
+        }
+        if (imported.tpls) {
+          d.tpls = Object.assign({}, d.tpls, imported.tpls);
+        }
+        if (imported.items) {
+          Object.keys(imported.items).forEach(vKey => {
+            if (!d.items[vKey]) {
+              d.items[vKey] = imported.items[vKey] || [];
+            } else {
+              const existingCodes = new Set(d.items[vKey].map(x => (x.c || '').toUpperCase()));
+              (imported.items[vKey] || []).forEach(newItem => {
+                if (!existingCodes.has((newItem.c || '').toUpperCase())) {
+                  d.items[vKey].push(newItem);
+                }
+              });
+            }
+          });
+        }
+        if (imported.curV) d.curV = imported.curV;
+      }
+    }
+
+    function importData(e, mode = 'merge') {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const imported = JSON.parse(evt.target.result);
+          if (!imported || typeof imported !== 'object') throw new Error('无效的 JSON 格式');
+
+          applyImportedData(imported, mode);
+          showToast(mode === 'overwrite' ? '已完全覆盖数据' : '数据合并成功');
+
+          selectedItemIds.clear();
+          save();
+          rVList();
+          syncSortUI();
+          mRnd();
+          closeDataModal();
+        } catch (err) {
+          alert('导入解析失败：' + err.message);
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllData() {
+      if (confirm('确定要清空所有数据吗？此操作不可逆！')) {
+        localStorage.removeItem(K);
+        d = { vList: [], curV: '', tpls: {}, items: {}, sort: 'ord' };
+        selectedItemIds.clear();
+        rVList();
+        mRnd();
+        closeDataModal();
+        showToast('已重置');
+      }
+    }
+
+    // ================= 源数据文件绑定、读取与写回 =================
+    function openHandleDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          req.result.createObjectStore(STORE_NAME);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveHandleToDB(handle) {
+      const db = await openHandleDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(handle, HANDLE_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getHandleFromDB() {
+      const db = await openHandleDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(HANDLE_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function updateSourceFileUI() {
+      const nameEl = document.getElementById('linkedFileName');
+      const reloadBtn = document.getElementById('btnReloadSource');
+      const writeBtn = document.getElementById('btnWriteSource');
+      if (!nameEl || !reloadBtn) return;
+
+      if (sourceFileHandle) {
+        nameEl.innerText = sourceFileHandle.name;
+        reloadBtn.removeAttribute('disabled');
+        reloadBtn.classList.remove('opacity-40');
+        if (writeBtn) {
+          writeBtn.removeAttribute('disabled');
+          writeBtn.classList.remove('opacity-40');
+        }
+      } else {
+        nameEl.innerText = '未绑定';
+        reloadBtn.setAttribute('disabled', 'true');
+        reloadBtn.classList.add('opacity-40');
+        if (writeBtn) {
+          writeBtn.setAttribute('disabled', 'true');
+          writeBtn.classList.add('opacity-40');
+        }
+      }
+    }
+
+    async function bindSourceFile() {
+      if (!('showOpenFilePicker' in window)) {
+        showToast('当前浏览器不支持持久化绑定，请直接导入');
+        document.getElementById('fileInOver').click();
+        return;
+      }
+
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{
+            description: 'JSON 数据文件',
+            accept: { 'application/json': ['.json'] }
+          }],
+          multiple: false
+        });
+
+        sourceFileHandle = handle;
+        await saveHandleToDB(handle);
+        updateSourceFileUI();
+        showToast('已绑定: ' + handle.name);
+
+        if (confirm(`已绑定源文件 "${handle.name}"，是否立即读取内容？`)) {
+          await reloadFromSourceFile();
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          showToast('绑定失败: ' + err.message);
+        }
+      }
+    }
+
+    async function verifyPermission(handle, mode = 'read') {
+      const opts = { mode };
+      if ((await handle.queryPermission(opts)) === 'granted') return true;
+      if ((await handle.requestPermission(opts)) === 'granted') return true;
+      return false;
+    }
+
+    async function reloadFromSourceFile() {
+      if (!sourceFileHandle) {
+        showToast('请先指定源数据文件');
+        return;
+      }
+
+      try {
+        const granted = await verifyPermission(sourceFileHandle, 'read');
+        if (!granted) {
+          showToast('未获得文件读取权限');
+          return;
+        }
+
+        const file = await sourceFileHandle.getFile();
+        const text = await file.text();
+        const imported = JSON.parse(text);
+        if (!imported || typeof imported !== 'object') {
+          throw new Error('无效的 JSON 格式');
+        }
+
+        const mode = document.getElementById('sourceSyncMode').value || 'overwrite';
+        applyImportedData(imported, mode);
+
+        selectedItemIds.clear();
+        // 仅保存到 localStorage，避免读取后立刻触发自动写回
+        localStorage.setItem(K, JSON.stringify(d));
+        rVList();
+        syncSortUI();
+        mRnd();
+        closeDataModal();
+        showToast(`已从 ${file.name} 重新读取`);
+      } catch (err) {
+        alert('重新读取失败：' + err.message);
+      }
+    }
+
+    async function writeToSourceFile(manual = false) {
+      if (!sourceFileHandle) {
+        if (manual) showToast('请先指定源数据文件');
+        return;
+      }
+
+      try {
+        const opts = { mode: 'readwrite' };
+        let granted = (await sourceFileHandle.queryPermission(opts)) === 'granted';
+        if (!granted) {
+          if (!manual) return;
+          granted = (await sourceFileHandle.requestPermission(opts)) === 'granted';
+        }
+        if (!granted) {
+          if (manual) showToast('未获得文件写入权限');
+          return;
+        }
+
+        const writable = await sourceFileHandle.createWritable();
+        await writable.write(JSON.stringify(d, null, 2));
+        await writable.close();
+
+        if (manual) {
+          showToast('已同步写入到 ' + sourceFileHandle.name);
+        }
+      } catch (err) {
+        console.error('写入源文件失败:', err);
+        if (manual) alert('写入源文件失败：' + err.message);
+      }
+    }
+
+    
+    // ================= PWA 桌面图标与添加到手机支持 =================
+    (function setupPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#007AFF"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system, sans-serif" font-weight="bold" font-size="220">FE</text></svg>`;
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+      const iconEl = document.getElementById('pwa-icon');
+      const appleIconEl = document.getElementById('apple-icon');
+      if (iconEl) iconEl.href = iconUrl;
+      if (appleIconEl) appleIconEl.href = iconUrl;
+
+      const manifest = {
+        name: "FE 金手指助手",
+        short_name: "FE金手指",
+        description: "火焰纹章金手指物品代码管理器",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#F2F2F7",
+        theme_color: "#F2F2F7",
+        icons: [
+          { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+          { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestUrl = URL.createObjectURL(manifestBlob);
+      const manifestEl = document.getElementById('pwa-manifest');
+      if (manifestEl) manifestEl.href = manifestUrl;
+
+      // 捕获安装提示事件（在 HTTPS / localhost 环境下支持一键安装）
+      window.deferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        window.deferredInstallPrompt = e;
+        const btn = document.getElementById('pwaInstallBtn');
+        if (btn) btn.classList.remove('hidden');
+      });
+    })();
+
+    async function triggerPWAInstall() {
+      if (window.deferredInstallPrompt) {
+        window.deferredInstallPrompt.prompt();
+        const { outcome } = await window.deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') {
+          showToast('正在添加到手机桌面');
+        }
+        window.deferredInstallPrompt = null;
+        const btn = document.getElementById('pwaInstallBtn');
+        if (btn) btn.classList.add('hidden');
+      } else {
+        showToast('请点击浏览器菜单 → 添加到手机');
+      }
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
